@@ -102,6 +102,10 @@ export const formLogicFn = (t) => {
             loading: false,
             generatedLinks: null,
             shortenedLinks: null,
+            showFullLinks: false,
+            get activeShortLinks() {
+                return this.showFullLinks ? null : this.shortenedLinks;
+            },
             shortening: false,
             customShortCode: '',
             parsingUrl: false,
@@ -112,6 +116,7 @@ export const formLogicFn = (t) => {
             shortenLinksText: '',
             shorteningText: '',
             showFullLinksText: '',
+            showShortLinksText: '',
 
             init() {
                 // Load translations
@@ -121,6 +126,7 @@ export const formLogicFn = (t) => {
                     this.shortenLinksText = window.APP_TRANSLATIONS.shortenLinks;
                     this.shorteningText = window.APP_TRANSLATIONS.shortening;
                     this.showFullLinksText = window.APP_TRANSLATIONS.showFullLinks;
+                    this.showShortLinksText = window.APP_TRANSLATIONS.showShortLinks;
                     this.saveConfigText = window.APP_TRANSLATIONS.saveConfig;
                     this.savingConfigText = window.APP_TRANSLATIONS.savingConfig;
                     this.configContentRequiredText = window.APP_TRANSLATIONS.configContentRequired;
@@ -346,6 +352,7 @@ export const formLogicFn = (t) => {
                     this.input = '';
                     this.generatedLinks = null;
                     this.shortenedLinks = null;
+                    this.showFullLinks = false;
                     this.customShortCode = '';
                     // Also clear from localStorage
                     localStorage.removeItem('customShortCode');
@@ -363,8 +370,10 @@ export const formLogicFn = (t) => {
             },
 
             async submitForm() {
+                if (this.loading || this.shortening) return;
                 this.loading = true;
                 this.shortenedLinks = null; // Reset shortened links when generating new links
+                this.showFullLinks = false;
                 try {
                     // Get custom rules from the child component via the hidden input
                     const customRulesInput = document.querySelector('input[name="customRules"]');
@@ -400,6 +409,8 @@ export const formLogicFn = (t) => {
                         surge: origin + '/surge?' + queryString
                     };
 
+                    await this.shortenLinks();
+
                     // Scroll to results
                     setTimeout(() => {
                         const resultsDiv = document.querySelector('.mt-12');
@@ -417,62 +428,32 @@ export const formLogicFn = (t) => {
             },
 
             async shortenLinks() {
-                // Check if links are already shortened
-                if (this.shortenedLinks) {
-                    alert(window.APP_TRANSLATIONS.alreadyShortened);
-                    return;
-                }
-
-                if (!this.generatedLinks) {
-                    return;
-                }
+                if (this.shortenedLinks || this.shortening || !this.generatedLinks) return;
 
                 this.shortening = true;
                 try {
                     const origin = window.location.origin;
-                    const shortened = {};
-
-                    // Use custom short code if provided, otherwise let backend generate it once
-                    let shortCode = this.customShortCode.trim();
-                    let isFirstRequest = true;
-
-                    // Shorten each link type
-                    for (const [type, url] of Object.entries(this.generatedLinks)) {
-                        try {
-                            // First request: custom code or backend-generated; later ones reuse it
-                            const response = await fetch(`${origin}/shorten-v2`, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify(shortCode ? { url, shortCode } : { url })
-                            });
-                            if (!response.ok) {
-                                throw new Error(`Failed to shorten ${type} link`);
-                            }
-                            const returnedCode = await response.text();
-
-                            // If this is the first request and no custom code was provided,
-                            // use the backend-generated code for all subsequent requests
-                            if (isFirstRequest && !shortCode) {
-                                shortCode = returnedCode;
-                            }
-                            isFirstRequest = false;
-
-                            // Map types to their corresponding path prefixes
-                            const prefixMap = {
-                                xray: 'x',
-                                singbox: 'b',
-                                clash: 'c',
-                                surge: 's'
-                            };
-
-                            shortened[type] = `${origin}/${prefixMap[type]}/${returnedCode}`;
-                        } catch (error) {
-                            console.error(`Error shortening ${type} link:`, error);
-                            throw error;
-                        }
+                    const shortCode = this.customShortCode.trim();
+                    const url = this.generatedLinks.xray;
+                    if (shortCode && !/^[a-zA-Z0-9_-]+$/.test(shortCode)) {
+                        throw new Error('Invalid short code');
                     }
 
-                    this.shortenedLinks = shortened;
+                    // All clients share one query string and differ only in their route prefix.
+                    const response = await fetch(`${origin}/shorten-v2`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(shortCode ? { url, shortCode } : { url })
+                    });
+                    if (!response.ok) throw new Error('Failed to shorten links');
+                    const returnedCode = (await response.text()).trim();
+                    if (!/^[a-zA-Z0-9_-]+$/.test(returnedCode)) throw new Error('Invalid short code response');
+
+                    const prefixMap = { xray: 'x', singbox: 'b', clash: 'c', surge: 's' };
+                    this.shortenedLinks = Object.fromEntries(Object.entries(prefixMap).map(
+                        ([type, prefix]) => [type, `${origin}/${prefix}/${returnedCode}`]
+                    ));
+                    this.showFullLinks = false;
                 } catch (error) {
                     console.error('Error shortening links:', error);
                     alert(window.APP_TRANSLATIONS.shortenFailed);

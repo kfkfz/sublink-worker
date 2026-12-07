@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import yaml from 'js-yaml';
 import { createApp } from '../src/app/createApp.jsx';
 import { createTranslator } from '../src/i18n/index.js';
@@ -22,7 +22,8 @@ describe('compact configuration preset', () => {
             location: { origin: 'http://localhost', search: '' }
         };
         const fakeDocument = { querySelector: () => null };
-        new Function('window', 'document', 'setTimeout', '(' + formLogicFn.toString() + ')()')(fakeWindow, fakeDocument, () => {});
+        const fetch = vi.fn((url, options) => app.request(url, options));
+        new Function('window', 'document', 'setTimeout', 'fetch', '(' + formLogicFn.toString() + ')()')(fakeWindow, fakeDocument, () => {}, fetch);
         const data = fakeWindow.formData();
         data.applyPredefinedRule();
         expect(data.selectedPredefinedRule).toBe('compact');
@@ -30,6 +31,13 @@ describe('compact configuration preset', () => {
         expect(data.groupByCountry).toBe(false);
         data.input = input;
         await data.submitForm();
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(Object.keys(data.shortenedLinks)).toEqual(['xray', 'singbox', 'clash', 'surge']);
+        for (const [type, shortLink] of Object.entries(data.shortenedLinks)) {
+            const redirect = await app.request(shortLink);
+            expect(redirect.status).toBe(302);
+            expect(redirect.headers.get('location')).toBe(data.generatedLinks[type]);
+        }
         const link = new URL(data.generatedLinks.clash);
         expect(link.searchParams.get('selectedRules')).toBe('compact');
         expect(link.searchParams.get('include_auto_select')).toBe('false');

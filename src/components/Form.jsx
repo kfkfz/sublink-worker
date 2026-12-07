@@ -34,7 +34,8 @@ export const Form = (props) => {
     customShortCode: t('customShortCode'),
     optional: t('optional'),
     customShortCodePlaceholder: t('customShortCodePlaceholder'),
-    showFullLinks: t('showFullLinks')
+    showFullLinks: t('showFullLinks'),
+    showShortLinks: t('showShortLinks')
   };
 
   const scriptContent = `
@@ -320,12 +321,26 @@ export const Form = (props) => {
           </div>
         </div>
 
+        <div class="flex flex-col items-center gap-3">
+          <div class="w-full max-w-md">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 text-center">
+              {t('customShortCode')} <span class="text-gray-400">({t('optional')})</span>
+            </label>
+            <input
+              type="text"
+              x-model="customShortCode"
+              placeholder={t('customShortCodePlaceholder')}
+              class="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 text-center"
+            />
+          </div>
+        </div>
+
   {/* Action Buttons */ }
   <div class="flex flex-col sm:flex-row gap-4">
           <button 
             type="submit" 
             class="flex-1 py-3.5 px-6 bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-700 hover:to-primary-600 text-white rounded-xl font-bold shadow-lg shadow-primary-500/30 hover:shadow-primary-500/40 transform hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-center gap-2"
-            x-bind:disabled="loading"
+            x-bind:disabled="loading || shortening"
           >
             <i class="fas fa-sync-alt" x-bind:class="loading ? 'fa-spinner fa-spin' : 'fa-sync-alt'"></i>
             <span x-text="loading ? processingText : convertText">{t('convert')}</span>
@@ -334,6 +349,7 @@ export const Form = (props) => {
   <button
     type="button" 
             x-on:click="clearAll()"
+            x-bind:disabled="loading || shortening"
 class="px-6 py-3.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 rounded-xl font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200 flex items-center justify-center gap-2 shadow-sm"
   >
   <i class="fas fa-trash-alt"></i>
@@ -343,7 +359,7 @@ class="px-6 py-3.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 bo
       </form>
 
   {/* Results Section */ }
-  <div x-cloak x-show="generatedLinks" x-data="{ copied: null }" {...{'x-transition:enter': 'transition ease-out duration-500', 'x-transition:enter-start': 'opacity-0 transform translate-y-8', 'x-transition:enter-end': 'opacity-100 transform translate-y-0'}} class="mt-12">
+  <div x-cloak x-show="generatedLinks && !loading" x-data="{ copied: null }" {...{'x-transition:enter': 'transition ease-out duration-500', 'x-transition:enter-start': 'opacity-0 transform translate-y-8', 'x-transition:enter-end': 'opacity-100 transform translate-y-0'}} class="mt-12">
     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 mb-8 transition-all duration-300 hover:shadow-md">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <h2 class="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
@@ -364,19 +380,19 @@ class="px-6 py-3.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 bo
               <input
                 type="text"
                 readonly
-                x-bind:value={`shortenedLinks ? shortenedLinks?.${field.key} : generatedLinks?.${field.key}`}
+                x-bind:value={`(activeShortLinks || generatedLinks)?.${field.key}`}
                 class="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 focus:ring-2 focus:border-transparent transition-all duration-200 font-mono text-sm"
-                x-bind:class="shortenedLinks ? 'text-primary-600 dark:text-primary-400 font-semibold focus:ring-primary-500' : 'text-gray-600 dark:text-gray-400 focus:ring-green-500'"
+                x-bind:class="activeShortLinks ? 'text-primary-600 dark:text-primary-400 font-semibold focus:ring-primary-500' : 'text-gray-600 dark:text-gray-400 focus:ring-green-500'"
               />
               <button
                 type="button"
-                x-on:click={`navigator.clipboard.writeText((shortenedLinks || generatedLinks)?.${field.key}); copied = '${field.key}'; setTimeout(() => copied = null, 2000)`}
+                x-on:click={`navigator.clipboard.writeText((activeShortLinks || generatedLinks)?.${field.key}); copied = '${field.key}'; setTimeout(() => copied = null, 2000)`}
                 class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2"
                 x-bind:class={`{
-                  'hover:bg-green-100 dark:hover:bg-green-900/30 hover:text-green-600 dark:hover:text-green-400': !shortenedLinks,
-                  'hover:bg-primary-100 dark:hover:bg-primary-900/30 hover:text-primary-600 dark:hover:text-primary-400': shortenedLinks,
-                  'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400': !shortenedLinks && copied === '${field.key}',
-                  'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400': shortenedLinks && copied === '${field.key}'
+                  'hover:bg-green-100 dark:hover:bg-green-900/30 hover:text-green-600 dark:hover:text-green-400': !activeShortLinks,
+                  'hover:bg-primary-100 dark:hover:bg-primary-900/30 hover:text-primary-600 dark:hover:text-primary-400': activeShortLinks,
+                  'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400': !activeShortLinks && copied === '${field.key}',
+                  'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400': activeShortLinks && copied === '${field.key}'
                 }`}
               >
                 <i class="fas" x-bind:class={`copied === '${field.key}' ? 'fa-check' : 'fa-copy'`}></i>
@@ -388,23 +404,10 @@ class="px-6 py-3.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 bo
 
       {/* Shortening Controls */}
       <div class="mt-6">
-        <div class="flex flex-col items-center gap-3">
-          <div class="w-full max-w-md">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 text-center">
-              {t('customShortCode')} <span class="text-gray-400">({t('optional')})</span>
-            </label>
-            <input
-              type="text"
-              x-model="customShortCode"
-              placeholder={t('customShortCodePlaceholder')}
-              class="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 text-center"
-            />
-          </div>
-        </div>
         <div class="flex justify-center mt-4">
           <button
             type="button"
-            x-on:click="shortenedLinks ? shortenedLinks = null : shortenLinks()"
+            x-on:click="shortenedLinks ? showFullLinks = !showFullLinks : shortenLinks()"
             x-bind:disabled="!shortenedLinks && shortening"
             class="px-6 py-3 rounded-xl font-semibold transition-all duration-200 flex items-center gap-2 shadow-lg"
             x-bind:class="shortenedLinks
@@ -413,10 +416,10 @@ class="px-6 py-3.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 bo
           >
             <i
               class="fas"
-              x-bind:class="shortenedLinks ? 'fa-expand-alt' : (shortening ? 'fa-spinner fa-spin' : 'fa-compress-alt')"
+              x-bind:class="shortenedLinks && !showFullLinks ? 'fa-expand-alt' : (shortening ? 'fa-spinner fa-spin' : 'fa-compress-alt')"
             ></i>
             <span
-              x-text="shortenedLinks ? showFullLinksText : (shortening ? shorteningText : shortenLinksText)"
+              x-text="shortenedLinks ? (showFullLinks ? showShortLinksText : showFullLinksText) : (shortening ? shorteningText : shortenLinksText)"
             ></span>
           </button>
         </div>
