@@ -16,6 +16,7 @@ export class BaseConfigBuilder {
         this.includeAutoSelect = includeAutoSelect;
         this.providerUrls = [];  // URLs to use as providers (auto-sync)
         this.providerNodeNames = [];  // node names from provider subscriptions, for country enumeration only
+        this.providerNodes = new Map();
         this.autoProviderDescriptors = undefined;
         this.subscriptionUserinfo = undefined;
     }
@@ -24,6 +25,7 @@ export class BaseConfigBuilder {
         const customItems = await this.parseCustomItems();
         this.addCustomItems(customItems);
         this.addSelectors();
+        this.simplifyNodeNames();
         return this.formatConfig();
     }
 
@@ -100,17 +102,15 @@ export class BaseConfigBuilder {
                                 this.subscriptionUserinfo = subscriptionUserinfo;
                             }
 
-                            // If format is compatible with target client, use as provider
+                            const result = parseSubscriptionContent(content);
+                            // Keep compatible subscriptions as providers and retain their names for grouping and aliases.
                             if (this.isCompatibleProviderFormat(format)) {
                                 this.providerUrls.push(originalUrl);
-                                // Content is already fetched; keep node names so country
-                                // groups can be built over provider members later.
-                                await this.collectProviderNodeNames(content);
-                                continue;  // Skip parsing, will be used as provider
+                                this.collectProviderNodeNames(result, originalUrl, content);
+                                continue;
                             }
 
                             // Otherwise parse the content as usual
-                            const result = parseSubscriptionContent(content);
                             if (result && typeof result === 'object' && (result.type === 'yamlConfig' || result.type === 'singboxConfig' || result.type === 'surgeConfig')) {
                                 if (result.config) {
                                     this.applyConfigOverrides(result.config);
@@ -192,21 +192,19 @@ export class BaseConfigBuilder {
 
     /**
      * Extract node names from an already-fetched provider subscription.
-     * Names are only used to enumerate countries for group filters; the nodes
-     * themselves stay remote. Best-effort: provider mode must not fail here.
+     * Keep names for country filters and display aliases; the nodes stay remote.
      */
-    async collectProviderNodeNames(content) {
-        try {
-            const { parseSubscriptionContent } = await import('../parsers/subscription/subscriptionContentParser.js');
-            const result = parseSubscriptionContent(content);
-            const proxies = Array.isArray(result?.proxies) ? result.proxies : [];
-            proxies.forEach(proxy => {
-                const name = proxy?.tag ?? proxy?.name;
-                if (typeof name === 'string' && name.trim()) {
-                    this.providerNodeNames.push(name.trim());
-                }
-            });
-        } catch (_) { }
+    collectProviderNodeNames(result, url) {
+        const proxies = Array.isArray(result?.proxies) ? result.proxies : [];
+        const nodes = [];
+        proxies.forEach(proxy => {
+            const name = proxy?.tag ?? proxy?.name;
+            if (typeof name === 'string' && name.trim()) {
+                this.providerNodeNames.push(name.trim());
+                nodes.push({ name, type: proxy.type });
+            }
+        });
+        this.providerNodes.set(url.trim(), nodes);
     }
 
     getAutoProviderDescriptors(reservedNames = []) {
@@ -428,6 +426,8 @@ export class BaseConfigBuilder {
     generateRules() {
         return generateRules(this.selectedRules, this.customRules);
     }
+
+    simplifyNodeNames() {}
 
     formatConfig() {
         throw new Error('formatConfig must be implemented in child class');

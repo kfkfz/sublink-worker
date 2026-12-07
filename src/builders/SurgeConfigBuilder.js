@@ -1,3 +1,4 @@
+import { createNodeNameAliases, rewriteNodeReferences } from '../utils/nodeNames.js';
 import { BaseConfigBuilder } from './BaseConfigBuilder.js';
 import { groupProxiesByCountry } from '../utils.js';
 import { SURGE_CONFIG, SURGE_SITE_RULE_SET_BASEURL, SURGE_IP_RULE_SET_BASEURL, generateRules, getOutbounds, PREDEFINED_RULE_SETS, DIRECT_DEFAULT_RULES } from '../config/index.js';
@@ -52,8 +53,14 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
         return this.getValidProxies().map(proxy => this.getProxyName(proxy));
     }
 
+    getProxySeparatorIndex(proxy) {
+        const separator = proxy.indexOf(' = ');
+        return separator >= 0 ? separator + 1 : proxy.indexOf('=');
+    }
+
     getProxyName(proxy) {
-        return proxy.split('=')[0].trim();
+        const separator = this.getProxySeparatorIndex(proxy);
+        return (separator >= 0 ? proxy.slice(0, separator) : proxy).trim();
     }
 
     convertProxy(proxy) {
@@ -149,16 +156,16 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
         addProxyWithDedup(this.config.proxies, proxy, {
             getName: (item) => this.getProxyName(item),
             setName: (value, name) => {
-                const equalsPos = typeof value === 'string' ? value.indexOf('=') : -1;
+                const equalsPos = typeof value === 'string' ? this.getProxySeparatorIndex(value) : -1;
                 if (equalsPos > 0) {
-                    return `${name}${value.substring(equalsPos)}`;
+                    return `${name} ${value.substring(equalsPos)}`;
                 }
                 return value;
             },
             isSame: (existing, incoming) => {
                 if (typeof existing !== 'string' || typeof incoming !== 'string') return false;
-                const existingSuffix = existing.substring(existing.indexOf('='));
-                const incomingSuffix = incoming.substring(incoming.indexOf('='));
+                const existingSuffix = existing.substring(this.getProxySeparatorIndex(existing));
+                const incomingSuffix = incoming.substring(this.getProxySeparatorIndex(incoming));
                 return existingSuffix === incomingSuffix;
             }
         });
@@ -381,6 +388,34 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
         }
         this.countryGroupNames = countryGroupNames;
         this.manualGroupName = manualGroupName;
+    }
+
+    simplifyNodeNames() {
+        const proxies = this.getValidProxies();
+        const aliases = createNodeNameAliases(proxies.map(proxy => ({
+            name: this.getProxyName(proxy),
+            type: proxy.slice(this.getProxySeparatorIndex(proxy) + 1).split(',')[0].trim()
+        })), (this.config['proxy-groups'] || []).map(group => this.getGroupName(group)));
+        if (!aliases.size) return;
+        const validProxies = new Set(proxies);
+        this.config.proxies = this.config.proxies.map(proxy => {
+            if (!validProxies.has(proxy)) return proxy;
+            const name = this.getProxyName(proxy);
+            return aliases.has(name) ? `${aliases.get(name)} ${proxy.slice(this.getProxySeparatorIndex(proxy))}` : proxy;
+        });
+        this.config['proxy-groups'] = (this.config['proxy-groups'] || []).map(group => {
+            if (typeof group !== 'string') {
+                rewriteNodeReferences(group, aliases, ['proxies']);
+                return group;
+            }
+            const equals = this.getProxySeparatorIndex(group);
+            if (equals < 0) return group;
+            const members = group.slice(equals + 1).split(',').map(part => {
+                const name = part.trim();
+                return aliases.has(name) ? part.replace(name, aliases.get(name)) : part;
+            });
+            return group.slice(0, equals + 1) + members.join(',');
+        });
     }
 
     formatConfig() {

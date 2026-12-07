@@ -1,3 +1,4 @@
+import { createNodeNameAliases, rewriteNodeReferences } from '../utils/nodeNames.js';
 
 import { SING_BOX_CONFIG, SING_BOX_CONFIG_V1_11, generateRuleSets, generateRules, getOutbounds, PREDEFINED_RULE_SETS, DIRECT_DEFAULT_RULES, REJECT_ACTION_RULES } from '../config/index.js';
 import { BaseConfigBuilder } from './BaseConfigBuilder.js';
@@ -574,6 +575,15 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
         if (resolver) {
             target.domain_resolver = resolver;
         }
+    }
+
+    simplifyNodeNames() {
+        const proxies = this.getProxies();
+        const aliases = createNodeNameAliases(proxies.map(proxy => ({ name: proxy.tag, type: proxy.type })),
+            (this.config.outbounds || []).map(outbound => outbound.tag));
+        if (!aliases.size) return;
+        for (const proxy of proxies) proxy.tag = aliases.get(proxy.tag) ?? proxy.tag;
+        rewriteNodeReferences(this.config, aliases, ['outbounds', 'outbound', 'default', 'detour', 'final', 'download_detour']);
     }
 
     formatConfig() {

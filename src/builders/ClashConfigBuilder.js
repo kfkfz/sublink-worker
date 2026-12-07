@@ -1,3 +1,4 @@
+import { createNodeNameAliases, rewriteNodeReferences } from '../utils/nodeNames.js';
 import yaml from 'js-yaml';
 import { CLASH_CONFIG, generateRules, generateClashRuleSets, getOutbounds, PREDEFINED_RULE_SETS, DIRECT_DEFAULT_RULES } from '../config/index.js';
 import { BaseConfigBuilder } from './BaseConfigBuilder.js';
@@ -75,6 +76,15 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
         return format === 'clash';
     }
 
+    collectProviderNodeNames(result, url, content) {
+        // Keep names for protocols that the client supports but the converter does not parse.
+        try {
+            const raw = yaml.load(content);
+            if (Array.isArray(raw?.proxies)) result = { proxies: raw.proxies };
+        } catch { }
+        super.collectProviderNodeNames(result, url);
+    }
+
     /**
      * Generate proxy-providers configuration from collected URLs
      * @returns {object} - proxy-providers object
@@ -96,6 +106,15 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
                     lazy: true
                 }
             };
+            const aliases = this.providerNameAliases?.get(url);
+            if (aliases?.size) {
+                providers[name].override = {
+                    'proxy-name': [...aliases].map(([original, target]) => ({
+                        pattern: '^' + original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$',
+                        target
+                    }))
+                };
+            }
         });
         return providers;
     }
@@ -679,6 +698,30 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
     // 生成规则
     generateRules() {
         return generateRules(this.selectedRules, this.customRules);
+    }
+
+    simplifyNodeNames() {
+        const proxies = this.getProxies();
+        const reservedNames = [
+            ...(this.config['proxy-groups'] || []).map(group => group.name),
+            ...this.providerNodeNames
+        ];
+        const aliases = createNodeNameAliases(proxies.map(proxy => ({ name: proxy.name, type: proxy.type })), reservedNames);
+        for (const proxy of proxies) proxy.name = aliases.get(proxy.name) ?? proxy.name;
+
+        // Provider aliases are applied by Mihomo without losing background subscription updates.
+        reservedNames.push(...proxies.map(proxy => proxy.name));
+        this.providerNameAliases = new Map();
+        for (const [url, nodes] of this.providerNodes) {
+            const providerAliases = createNodeNameAliases(nodes, reservedNames);
+            if (!providerAliases.size) continue;
+            this.providerNameAliases.set(url, providerAliases);
+            reservedNames.push(...providerAliases.values());
+            for (const [original, alias] of providerAliases) {
+                if (!aliases.has(original)) aliases.set(original, alias);
+            }
+        }
+        if (aliases.size) rewriteNodeReferences(this.config, aliases, ['proxies', 'dialer-proxy']);
     }
 
     formatConfig() {

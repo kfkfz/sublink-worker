@@ -80,6 +80,26 @@ describe('Auto Proxy Providers Detection', () => {
             expect(nodeSelect.use).toContain(providerName);
         });
 
+        it('simplifies provider names through native overrides while retaining remote updates', async () => {
+            const longName = 'Korea-node+[a1b2c3d4e5f6g7h8i9j0]';
+            fetchSubscriptionWithFormat.mockResolvedValue({
+                content: mockClashYaml.replace('HK-Node', JSON.stringify(longName)),
+                format: 'clash',
+                url: 'https://example.com/clash-sub'
+            });
+            const builder = new ClashConfigBuilder('https://example.com/clash-sub', 'balanced', [], null, 'en-US', 'mihomo/1.19.33', true);
+            const config = yaml.load(await builder.build());
+            const provider = Object.values(config['proxy-providers'])[0];
+            expect(provider.url).toBe('https://example.com/clash-sub');
+            expect(config.proxies).toEqual([]);
+            const [alias] = provider.override['proxy-name'];
+            expect(alias.target).toBe('🇰🇷 SS-01');
+            expect(new RegExp(alias.pattern).test(longName)).toBe(true);
+            expect(new RegExp(alias.pattern).test(longName + 'x')).toBe(false);
+            const korea = config['proxy-groups'].find(group => group.name === '🇰🇷 Korea');
+            expect(new RegExp(korea.filter.replace('(?i)', ''), 'i').test(alias.target)).toBe(true);
+        });
+
         it('keeps provider-only compact subscriptions selectable without background speed tests', async () => {
             fetchSubscriptionWithFormat.mockResolvedValue({
                 content: mockClashYaml,
