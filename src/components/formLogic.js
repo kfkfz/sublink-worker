@@ -108,11 +108,18 @@ export const formLogicFn = (t) => {
             },
             shortening: false,
             customShortCode: '',
+            historyShortLink: '',
+            restoredShortCode: '',
+            restoredQuery: '',
+            historyMessage: '',
+            historyError: false,
             parsingUrl: false,
             parseDebounceTimer: null,
+            restoredInputValue: null,
             // These will be populated from window.APP_TRANSLATIONS
             processingText: '',
             convertText: '',
+            updateHistoryText: '',
             shortenLinksText: '',
             shorteningText: '',
             showFullLinksText: '',
@@ -123,6 +130,7 @@ export const formLogicFn = (t) => {
                 if (window.APP_TRANSLATIONS) {
                     this.processingText = window.APP_TRANSLATIONS.processing;
                     this.convertText = window.APP_TRANSLATIONS.convert;
+                    this.updateHistoryText = window.APP_TRANSLATIONS.updateHistory;
                     this.shortenLinksText = window.APP_TRANSLATIONS.shortenLinks;
                     this.shorteningText = window.APP_TRANSLATIONS.shortening;
                     this.showFullLinksText = window.APP_TRANSLATIONS.showFullLinks;
@@ -354,6 +362,11 @@ export const formLogicFn = (t) => {
                     this.shortenedLinks = null;
                     this.showFullLinks = false;
                     this.customShortCode = '';
+                    this.historyShortLink = '';
+                    this.restoredShortCode = '';
+                    this.restoredQuery = '';
+                    this.historyMessage = '';
+                    this.historyError = false;
                     // Also clear from localStorage
                     localStorage.removeItem('customShortCode');
                 }
@@ -370,7 +383,7 @@ export const formLogicFn = (t) => {
             },
 
             async submitForm() {
-                if (this.loading || this.shortening) return;
+                if (this.loading || this.shortening || this.parsingUrl) return;
                 this.loading = true;
                 this.shortenedLinks = null; // Reset shortened links when generating new links
                 this.showFullLinks = false;
@@ -381,12 +394,15 @@ export const formLogicFn = (t) => {
 
                     // Construct URLs
                     const origin = window.location.origin;
-                    const params = new URLSearchParams();
-                    params.append('config', this.input);
-                    params.append('ua', this.customUA);
-                    params.append('selectedRules', this.selectedPredefinedRule === 'compact' ? 'compact' : JSON.stringify(this.selectedRules));
-                    params.append('customRules', JSON.stringify(customRules));
+                    const params = new URLSearchParams(this.restoredQuery);
+                    params.set('config', this.input);
+                    params.set('ua', this.customUA);
+                    params.set('selectedRules', this.selectedPredefinedRule === 'compact' ? 'compact' : JSON.stringify(this.selectedRules));
+                    params.set('customRules', JSON.stringify(customRules));
 
+                    // Preserve non-UI parameters from a restored link without retaining stale UI options.
+                    ['group_by_country', 'include_auto_select', 'enable_clash_ui', 'external_controller',
+                        'external_ui_download_url', 'configId'].forEach(key => params.delete(key));
                     if (this.groupByCountry) params.append('group_by_country', 'true');
                     if (!this.includeAutoSelect || this.selectedPredefinedRule === 'compact') params.append('include_auto_select', String(this.includeAutoSelect));
                     if (this.enableClashUI) params.append('enable_clash_ui', 'true');
@@ -469,6 +485,10 @@ export const formLogicFn = (t) => {
                     clearTimeout(this.parseDebounceTimer);
                 }
 
+                // Restoring the original input must not recursively resolve another link.
+                const restoredInput = this.restoredInputValue;
+                this.restoredInputValue = null;
+                if (val === restoredInput) return;
                 // If input is empty, don't try to parse
                 if (!val || !val.trim()) {
                     return;
@@ -507,132 +527,124 @@ export const formLogicFn = (t) => {
                 }
             },
 
+            async restoreHistoricalShortLink() {
+                const text = this.historyShortLink.trim();
+                const url = /^[a-zA-Z0-9_-]+$/.test(text)
+                    ? `${window.location.origin}/c/${text}`
+                    : text;
+                return this.tryParseSubscriptionUrl(url, true);
+            },
+
             // Try to parse subscription URL
-            async tryParseSubscriptionUrl(text) {
-                if (!this.isSubscriptionUrl(text)) {
+            async tryParseSubscriptionUrl(text, fromHistory = false) {
+                if (this.parsingUrl || this.loading || this.shortening) return;
+                const translations = window.APP_TRANSLATIONS || {};
+                const setError = (message) => {
+                    this.historyError = true;
+                    this.historyMessage = message;
+                };
+
+                let urlToParse;
+                try {
+                    urlToParse = new URL(text);
+                } catch {
+                    if (fromHistory) setError(translations.invalidShortUrl);
                     return;
                 }
+                const shortMatch = urlToParse.pathname.match(/^\/([bcxs])\/([a-zA-Z0-9_-]+)$/);
+                if (fromHistory && (!shortMatch || urlToParse.origin !== window.location.origin)) {
+                    setError(translations.invalidShortUrl);
+                    return;
+                }
+                if (!this.isSubscriptionUrl(text) || (shortMatch && urlToParse.origin !== window.location.origin)) return;
 
                 this.parsingUrl = true;
                 try {
-                    let urlToParse;
+                    let baseConfig;
+                    if (shortMatch) {
+                        const response = await fetch(`/resolve?url=${encodeURIComponent(text)}&includeConfig=true`);
+                        if (!response.ok) {
+                            setError(response.status === 404 ? translations.shortUrlNotFound : translations.historyRestoreFailed);
+                            return;
+                        }
+                        const data = await response.json();
+                        urlToParse = new URL(data.originalUrl);
+                        baseConfig = data.baseConfig;
+                    }
 
-                    try {
-                        urlToParse = new URL(text);
-                    } catch {
+                    if (!urlToParse.searchParams.get('config')) {
+                        setError(translations.historyRestoreFailed);
                         return;
                     }
+                    // Ignore an automatic lookup if its input was edited while awaiting the response.
+                    if (!fromHistory && this.input.trim() !== text) return;
 
-                    // Check if it's a short link
-                    const shortMatch = urlToParse.pathname.match(/^\/([bcxs])\/([a-zA-Z0-9_-]+)$/);
-
-                    if (shortMatch) {
-                        // It's a short link, resolve it first
-                        const response = await fetch(`/resolve?url=${encodeURIComponent(text)}`);
-                        if (!response.ok) {
-                            console.warn('Failed to resolve short URL');
-                            return;
-                        }
-
-                        const data = await response.json();
-                        if (!data.originalUrl) {
-                            console.warn('No original URL returned');
-                            return;
-                        }
-
-                        urlToParse = new URL(data.originalUrl);
-                    }
-
-                    // Now parse the full URL and populate form
-                    this.populateFormFromUrl(urlToParse);
-
-                    // Show a success message
-                    const message = window.APP_TRANSLATIONS?.urlParsedSuccess || '已成功解析订阅链接配置';
-                    console.log(message);
-
+                    this.populateFormFromUrl(urlToParse, baseConfig);
+                    this.generatedLinks = null;
+                    this.shortenedLinks = null;
+                    this.showFullLinks = false;
+                    this.restoredShortCode = shortMatch?.[2] || '';
+                    this.customShortCode = this.restoredShortCode;
+                    this.historyError = false;
+                    this.historyMessage = baseConfig === null
+                        ? translations.historyBaseConfigMissing
+                        : translations.urlParsedSuccess;
                 } catch (error) {
-                    console.error('Error parsing subscription URL:', error);
+                    setError(translations.historyRestoreFailed);
                 } finally {
                     this.parsingUrl = false;
                 }
             },
 
             // Populate form fields from parsed URL
-            populateFormFromUrl(url) {
+            populateFormFromUrl(url, baseConfig) {
                 const params = new URLSearchParams(url.search);
+                this.restoredQuery = url.search;
+                const input = params.get('config') || '';
+                if (this.input !== input) this.restoredInputValue = input;
+                this.input = input;
 
-                // Extract config (the original subscription URLs)
-                const config = params.get('config');
-                if (config) {
-                    this.input = config;
-                }
-
-                // Extract selectedRules
                 const selectedRules = params.get('selectedRules');
-                if (!selectedRules || Array.isArray(window.PREDEFINED_RULE_SETS?.[selectedRules])) {
-                    this.selectedPredefinedRule = selectedRules || 'minimal';
+                this.selectedPredefinedRule = 'minimal';
+                this.applyPredefinedRule();
+                if (Array.isArray(window.PREDEFINED_RULE_SETS?.[selectedRules])) {
+                    this.selectedPredefinedRule = selectedRules;
                     this.applyPredefinedRule();
-                } else {
+                } else if (selectedRules) {
                     try {
                         const parsed = JSON.parse(selectedRules);
                         if (Array.isArray(parsed)) {
                             this.selectedRules = parsed;
                             this.selectedPredefinedRule = 'custom';
                         }
-                    } catch (e) {
-                        console.warn('Failed to parse selectedRules:', e);
-                    }
+                    } catch { }
                 }
 
-                // Extract customRules
-                const customRules = params.get('customRules');
-                if (customRules) {
-                    try {
-                        const parsed = JSON.parse(customRules);
-                        if (Array.isArray(parsed) && parsed.length > 0) {
-                            // Dispatch custom event for CustomRules component to listen
-                            window.dispatchEvent(new CustomEvent('restore-custom-rules', {
-                                detail: { rules: parsed }
-                            }));
-                        }
-                    } catch (e) {
-                        console.warn('Failed to parse customRules:', e);
-                    }
-                }
+                let customRules = [];
+                try {
+                    const parsed = JSON.parse(params.get('customRules') || '[]');
+                    if (Array.isArray(parsed)) customRules = parsed;
+                } catch { }
+                window.dispatchEvent?.(new CustomEvent('restore-custom-rules', {
+                    detail: { rules: customRules }
+                }));
 
-                // Extract other parameters
                 this.groupByCountry = params.get('group_by_country') === 'true';
-                this.includeAutoSelect = selectedRules === 'compact'
-                    ? params.get('include_auto_select') === 'true'
-                    : params.get('include_auto_select') !== 'false';
+                this.includeAutoSelect = (params.get('include_auto_select') ?? (selectedRules === 'compact' ? 'false' : 'true')) !== 'false';
                 this.enableClashUI = params.get('enable_clash_ui') === 'true';
+                this.externalController = params.get('external_controller') || '';
+                this.externalUiDownloadUrl = params.get('external_ui_download_url') || '';
+                this.customUA = params.get('ua') || '';
 
-                const externalController = params.get('external_controller');
-                if (externalController) {
-                    this.externalController = externalController;
-                }
-
-                const externalUiDownloadUrl = params.get('external_ui_download_url');
-                if (externalUiDownloadUrl) {
-                    this.externalUiDownloadUrl = externalUiDownloadUrl;
-                }
-
-                const ua = params.get('ua');
-                if (ua) {
-                    this.customUA = ua;
-                }
-
-                const configId = params.get('configId');
-                if (configId) {
+                const configId = params.get('configId') || '';
+                if (this.currentConfigId !== configId) {
                     this.currentConfigId = configId;
                     this.updateConfigIdInUrl(configId);
                 }
-
-                // Expand advanced options if any advanced settings are present
-                if (selectedRules || customRules || this.groupByCountry || this.enableClashUI ||
-                    externalController || externalUiDownloadUrl || ua || configId) {
-                    this.showAdvanced = true;
-                }
+                const configType = configId.split('_')[0];
+                this.configType = ['singbox', 'clash', 'surge'].includes(configType) ? configType : 'singbox';
+                this.configEditor = baseConfig ? JSON.stringify(baseConfig, null, 2) : '';
+                this.showAdvanced = true;
             }
         }
     }

@@ -347,6 +347,7 @@ export function createApp(bindings = {}) {
             if (!originalParam) return c.text('Short URL not found', 404);
 
             const url = new URL(c.req.url);
+            c.header('Cache-Control', 'no-store');
             return c.redirect(`${url.origin}/${prefix}${originalParam}`);
         } catch (error) {
             return handleError(c, error, runtime.logger);
@@ -397,7 +398,14 @@ export function createApp(bindings = {}) {
 
             const mapping = { b: 'singbox', c: 'clash', x: 'xray', s: 'surge' };
             const originalUrl = `${urlObj.origin}/${mapping[prefix]}${originalParam}`;
-            return c.json({ originalUrl });
+            const result = { originalUrl };
+            if (c.req.query('includeConfig') === 'true') {
+                const configId = new URLSearchParams(originalParam).get('configId');
+                if (/^(singbox|clash|surge)_[a-zA-Z0-9]+$/.test(configId || '')) {
+                    result.baseConfig = await requireConfigStorage(services.configStorage).getConfigById(configId);
+                }
+            }
+            return c.json(result, 200, { 'Cache-Control': 'no-store' });
         } catch (error) {
             return handleError(c, error, runtime.logger);
         }

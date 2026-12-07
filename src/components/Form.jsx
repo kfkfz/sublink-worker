@@ -19,6 +19,7 @@ export const Form = (props) => {
   const translations = {
     processing: t('processing'),
     convert: t('convert'),
+    updateHistory: t('updateHistory'),
     saveConfigSuccess: t('saveConfigSuccess'),
     saveConfig: t('saveConfig'),
     savingConfig: t('savingConfig'),
@@ -35,7 +36,12 @@ export const Form = (props) => {
     optional: t('optional'),
     customShortCodePlaceholder: t('customShortCodePlaceholder'),
     showFullLinks: t('showFullLinks'),
-    showShortLinks: t('showShortLinks')
+    showShortLinks: t('showShortLinks'),
+    invalidShortUrl: t('invalidShortUrl'),
+    shortUrlNotFound: t('shortUrlNotFound'),
+    urlParsedSuccess: t('urlParsedSuccess'),
+    historyRestoreFailed: t('historyRestoreFailed'),
+    historyBaseConfigMissing: t('historyBaseConfigMissing')
   };
 
   const scriptContent = `
@@ -49,6 +55,36 @@ export const Form = (props) => {
   return (
     <div x-data="formData()" x-init="init()" class="max-w-4xl mx-auto">
       <form {...{'x-on:submit.prevent': 'submitForm'}} class="space-y-8">
+
+      {/* Restore Historical Short Link */}
+      <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-5">
+        <label class="block text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2" for="history-short-link">
+          {t('historyShortLink')}
+        </label>
+        <div class="flex gap-2">
+          <input
+            id="history-short-link"
+            type="text"
+            x-model="historyShortLink"
+            {...{'x-on:keydown.enter.prevent': 'restoreHistoricalShortLink()'}}
+            placeholder={t('historyShortLinkPlaceholder')}
+            class="flex-1 min-w-0 px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          />
+          <button
+            type="button"
+            x-on:click="restoreHistoricalShortLink()"
+            x-bind:disabled="parsingUrl || loading || shortening || !historyShortLink.trim()"
+            class="px-4 py-2 rounded-lg bg-primary-600 text-white font-medium hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <i class="fas mr-1" x-bind:class="parsingUrl ? 'fa-spinner fa-spin' : 'fa-history'"></i>
+            {t('restoreHistory')}
+          </button>
+        </div>
+        <p x-cloak x-show="historyMessage" x-text="historyMessage" class="mt-2 text-xs" x-bind:class="historyError ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'" role="status"></p>
+        <p x-cloak x-show="restoredShortCode && customShortCode === restoredShortCode" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          {t('historyEditingNotice')} <span class="font-mono font-semibold" x-text="restoredShortCode"></span>
+        </p>
+      </div>
 
       {/* Input Section */}
       <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 transition-all duration-300 hover:shadow-md group">
@@ -340,16 +376,16 @@ export const Form = (props) => {
           <button 
             type="submit" 
             class="flex-1 py-3.5 px-6 bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-700 hover:to-primary-600 text-white rounded-xl font-bold shadow-lg shadow-primary-500/30 hover:shadow-primary-500/40 transform hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-center gap-2"
-            x-bind:disabled="loading || shortening"
+            x-bind:disabled="loading || shortening || parsingUrl"
           >
             <i class="fas fa-sync-alt" x-bind:class="loading ? 'fa-spinner fa-spin' : 'fa-sync-alt'"></i>
-            <span x-text="loading ? processingText : convertText">{t('convert')}</span>
+            <span x-text="loading ? processingText : (restoredShortCode && customShortCode === restoredShortCode ? updateHistoryText : convertText)">{t('convert')}</span>
           </button>
 
   <button
     type="button" 
             x-on:click="clearAll()"
-            x-bind:disabled="loading || shortening"
+            x-bind:disabled="loading || shortening || parsingUrl"
 class="px-6 py-3.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 rounded-xl font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200 flex items-center justify-center gap-2 shadow-sm"
   >
   <i class="fas fa-trash-alt"></i>

@@ -46,6 +46,10 @@ Sing-Box • Clash • Xray/V2Ray • Surge
 
 The web form defaults to the Compact preset: one node selector, direct domestic/private routing, and no automatic speed-test or country groups unless enabled. Existing presets and custom base configurations remain available. For API requests, use `selectedRules=compact`; older links keep their existing preset behavior.
 
+### Restore a previous short link
+
+Enter a saved short code or the full short link on the same service to restore its subscription settings. Edit and update the original short code to keep all existing client URLs; clear the custom code to create a new one. Keep short codes private, because the existing service allows updates by code.
+
 ### Core Capabilities
 - Import subscriptions from multiple sources
 - Generate fixed/random short links (KV-based)
