@@ -5,8 +5,18 @@ import { addProxyWithDedup } from './helpers/proxyHelpers.js';
 import { buildSelectorMembers, buildNodeSelectMembers, buildCustomRuleMembers, uniqueNames } from './helpers/groupBuilder.js';
 
 export class SurgeConfigBuilder extends BaseConfigBuilder {
-    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, groupByCountry, includeAutoSelect = true) {
-        const resolvedBaseConfig = baseConfig ?? SURGE_CONFIG;
+    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, groupByCountry, includeAutoSelect = selectedRules !== 'compact') {
+        let resolvedBaseConfig = baseConfig ?? SURGE_CONFIG;
+        if (!baseConfig && selectedRules === 'compact') {
+            const { general } = SURGE_CONFIG;
+            resolvedBaseConfig = {
+                general: Object.fromEntries([
+                    'allow-wifi-access', 'http-listen', 'socks5-listen', 'skip-proxy',
+                    'dns-server', 'encrypted-dns-server', 'hijack-dns',
+                    'udp-policy-not-supported-behaviour', 'ipv6', 'geoip-maxmind-url'
+                ].map(key => [key, general[key]]))
+            };
+        }
         super(inputString, resolvedBaseConfig, lang, userAgent, groupByCountry, includeAutoSelect);
         this.selectedRules = selectedRules;
         this.customRules = customRules;
@@ -267,6 +277,7 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
     }
 
     addNodeSelectGroup(proxyList) {
+        this.config['proxy-groups'] = this.config['proxy-groups'] || [];
         const options = this.buildNodeSelectOptions(proxyList);
         if (this.hasProxyGroup(this.t('outboundNames.Node Select'))) return;
         this.config['proxy-groups'].push(
@@ -469,7 +480,7 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
             });
         });
 
-        finalConfig.push('FINAL,' + this.t('outboundNames.Fall Back'));
+        finalConfig.push('FINAL,' + this.t(this.selectedRules === 'compact' ? 'outboundNames.Node Select' : 'outboundNames.Fall Back'));
 
         return finalConfig.join('\n');
     }

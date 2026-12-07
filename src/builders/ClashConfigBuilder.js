@@ -48,9 +48,13 @@ function getClashUdpValue(proxy, defaultEnabled = true) {
 }
 
 export class ClashConfigBuilder extends BaseConfigBuilder {
-    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, groupByCountry = false, enableClashUI = false, externalController, externalUiDownloadUrl, includeAutoSelect = true) {
+    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, groupByCountry = false, enableClashUI = false, externalController, externalUiDownloadUrl, includeAutoSelect = selectedRules !== 'compact') {
         if (!baseConfig) {
             baseConfig = CLASH_CONFIG;
+            if (selectedRules === 'compact') {
+                const { 'log-level': logLevel, 'geo-auto-update': autoUpdate, 'geodata-loader': loader, 'geo-update-interval': updateInterval, ...compactConfig } = baseConfig;
+                baseConfig = compactConfig;
+            }
         }
         super(inputString, baseConfig, lang, userAgent, groupByCountry, includeAutoSelect);
         this.selectedRules = selectedRules;
@@ -84,7 +88,7 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
                 url: url,
                 path: `./proxy_providers/${name}.yaml`,
                 interval: 3600,
-                'health-check': {
+                'health-check': this.selectedRules === 'compact' && !this.includeAutoSelect && !this.groupByCountry ? { enable: false } : {
                     enable: true,
                     url: 'https://www.gstatic.com/generate_204',
                     interval: 300,
@@ -392,6 +396,9 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
         const providerNames = this.getAllProviderNames();
         if (providerNames.length > 0) {
             group.use = providerNames;
+            if (this.selectedRules === 'compact' && !this.includeAutoSelect && !this.groupByCountry && proxyList.length === 0) {
+                group.proxies = [];
+            }
         }
 
         this.config['proxy-groups'].unshift(group);
@@ -697,7 +704,7 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
 
         this.config.rules = [
             ...ruleResults,
-            `MATCH,${this.t('outboundNames.Fall Back')}`
+            `MATCH,${this.t(this.selectedRules === 'compact' ? 'outboundNames.Node Select' : 'outboundNames.Fall Back')}`
         ];
 
         // Enable Clash UI (external controller/dashboard) when requested or when custom UI params are provided

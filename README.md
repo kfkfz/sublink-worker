@@ -42,6 +42,10 @@ Sing-Box • Clash • Xray/V2Ray • Surge
 - HTTP/HTTPS subscriptions
 - Full configs (Sing-Box JSON, Clash YAML, Surge INI)
 
+### Compact configuration
+
+The web form defaults to the Compact preset: one node selector, direct domestic/private routing, and no automatic speed-test or country groups unless enabled. Existing presets and custom base configurations remain available. For API requests, use `selectedRules=compact`; older links keep their existing preset behavior.
+
 ### Core Capabilities
 - Import subscriptions from multiple sources
 - Generate fixed/random short links (KV-based)

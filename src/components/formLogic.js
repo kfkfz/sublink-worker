@@ -81,10 +81,10 @@ export const formLogicFn = (t) => {
                 ua: false          // User Agent
             },
             selectedRules: [],
-            selectedPredefinedRule: 'balanced',
+            selectedPredefinedRule: 'compact',
             subconverterCopied: false,
             groupByCountry: false,
-            includeAutoSelect: true,
+            includeAutoSelect: false,
             enableClashUI: false,
             externalController: '',
             externalUiDownloadUrl: '',
@@ -131,7 +131,7 @@ export const formLogicFn = (t) => {
                 this.input = localStorage.getItem('inputTextarea') || '';
                 this.showAdvanced = localStorage.getItem('advancedToggle') === 'true';
                 this.groupByCountry = localStorage.getItem('groupByCountry') === 'true';
-                this.includeAutoSelect = localStorage.getItem('includeAutoSelect') !== 'false';
+                this.includeAutoSelect = localStorage.getItem('includeAutoSelect') === 'true';
                 this.enableClashUI = localStorage.getItem('enableClashUI') === 'true';
                 this.externalController = localStorage.getItem('externalController') || '';
                 this.externalUiDownloadUrl = localStorage.getItem('externalUiDownloadUrl') || '';
@@ -213,8 +213,8 @@ export const formLogicFn = (t) => {
                     }
                 } catch { }
 
-                if (!this.includeAutoSelect) {
-                    params.append('include_auto_select', 'false');
+                if (!this.includeAutoSelect || this.selectedPredefinedRule === 'compact') {
+                    params.append('include_auto_select', String(this.includeAutoSelect));
                 }
 
                 if (this.groupByCountry) {
@@ -375,11 +375,11 @@ export const formLogicFn = (t) => {
                     const params = new URLSearchParams();
                     params.append('config', this.input);
                     params.append('ua', this.customUA);
-                    params.append('selectedRules', JSON.stringify(this.selectedRules));
+                    params.append('selectedRules', this.selectedPredefinedRule === 'compact' ? 'compact' : JSON.stringify(this.selectedRules));
                     params.append('customRules', JSON.stringify(customRules));
 
                     if (this.groupByCountry) params.append('group_by_country', 'true');
-                    if (!this.includeAutoSelect) params.append('include_auto_select', 'false');
+                    if (!this.includeAutoSelect || this.selectedPredefinedRule === 'compact') params.append('include_auto_select', String(this.includeAutoSelect));
                     if (this.enableClashUI) params.append('enable_clash_ui', 'true');
                     if (this.externalController) params.append('external_controller', this.externalController);
                     if (this.externalUiDownloadUrl) params.append('external_ui_download_url', this.externalUiDownloadUrl);
@@ -588,7 +588,10 @@ export const formLogicFn = (t) => {
 
                 // Extract selectedRules
                 const selectedRules = params.get('selectedRules');
-                if (selectedRules) {
+                if (!selectedRules || Array.isArray(window.PREDEFINED_RULE_SETS?.[selectedRules])) {
+                    this.selectedPredefinedRule = selectedRules || 'minimal';
+                    this.applyPredefinedRule();
+                } else {
                     try {
                         const parsed = JSON.parse(selectedRules);
                         if (Array.isArray(parsed)) {
@@ -618,7 +621,9 @@ export const formLogicFn = (t) => {
 
                 // Extract other parameters
                 this.groupByCountry = params.get('group_by_country') === 'true';
-                this.includeAutoSelect = params.get('include_auto_select') !== 'false';
+                this.includeAutoSelect = selectedRules === 'compact'
+                    ? params.get('include_auto_select') === 'true'
+                    : params.get('include_auto_select') !== 'false';
                 this.enableClashUI = params.get('enable_clash_ui') === 'true';
 
                 const externalController = params.get('external_controller');

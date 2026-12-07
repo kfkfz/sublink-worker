@@ -393,6 +393,7 @@ export class BaseConfigBuilder {
     }
 
     addSelectors() {
+        const compact = this.selectedRules === 'compact';
         const outbounds = this.getOutboundsList();
         const proxyList = this.getProxyList();
 
@@ -401,9 +402,9 @@ export class BaseConfigBuilder {
         if (this.groupByCountry) {
             this.addCountryGroups();
         }
-        this.addOutboundGroups(outbounds, proxyList);
+        if (!compact) this.addOutboundGroups(outbounds, proxyList);
         this.addCustomRuleGroups(proxyList);
-        this.addFallBackGroup(proxyList);
+        if (!compact) this.addFallBackGroup(proxyList);
 
         // Merge user-defined proxy-groups after system groups are created
         if (this.pendingUserProxyGroups && this.pendingUserProxyGroups.length > 0) {

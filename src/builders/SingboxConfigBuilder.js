@@ -1,5 +1,5 @@
 
-import { SING_BOX_CONFIG, generateRuleSets, generateRules, getOutbounds, PREDEFINED_RULE_SETS, DIRECT_DEFAULT_RULES, REJECT_ACTION_RULES } from '../config/index.js';
+import { SING_BOX_CONFIG, SING_BOX_CONFIG_V1_11, generateRuleSets, generateRules, getOutbounds, PREDEFINED_RULE_SETS, DIRECT_DEFAULT_RULES, REJECT_ACTION_RULES } from '../config/index.js';
 import { BaseConfigBuilder } from './BaseConfigBuilder.js';
 import { deepCopy, groupProxiesByCountry } from '../utils.js';
 import { addProxyWithDedup } from './helpers/proxyHelpers.js';
@@ -75,8 +75,12 @@ function isDirectDnsServer(server, outbounds = []) {
 }
 
 export class SingboxConfigBuilder extends BaseConfigBuilder {
-    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, groupByCountry = false, enableClashUI = false, externalController, externalUiDownloadUrl, singboxVersion = '1.12', includeAutoSelect = true) {
-        const resolvedBaseConfig = baseConfig ?? SING_BOX_CONFIG;
+    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, groupByCountry = false, enableClashUI = false, externalController, externalUiDownloadUrl, singboxVersion = '1.12', includeAutoSelect = selectedRules !== 'compact') {
+        let resolvedBaseConfig = baseConfig ?? SING_BOX_CONFIG;
+        if (selectedRules === 'compact' && (resolvedBaseConfig === SING_BOX_CONFIG || resolvedBaseConfig === SING_BOX_CONFIG_V1_11)) {
+            const { ntp, ...compactConfig } = resolvedBaseConfig;
+            resolvedBaseConfig = compactConfig;
+        }
         super(inputString, resolvedBaseConfig, lang, userAgent, groupByCountry, includeAutoSelect);
 
         this.selectedRules = selectedRules;
@@ -674,7 +678,7 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
         );
 
         this.config.route.auto_detect_interface = true;
-        this.config.route.final = this.t('outboundNames.Fall Back');
+        this.config.route.final = this.t(this.selectedRules === 'compact' ? 'outboundNames.Node Select' : 'outboundNames.Fall Back');
         // 如果启用了 Clash UI，添加配置
         // 如果启用 Clash UI 或传入了自定义参数，添加/覆盖 Clash API 配置
         if (this.enableClashUI || this.externalController || this.externalUiDownloadUrl) {

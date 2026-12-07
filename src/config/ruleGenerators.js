@@ -41,6 +41,7 @@ export function getOutbounds(selectedRuleNames) {
 
 // Helper function to generate rules based on selected rule names
 export function generateRules(selectedRules = [], customRules = []) {
+	const compact = selectedRules === 'compact';
 	if (typeof selectedRules === 'string' && PREDEFINED_RULE_SETS[selectedRules]) {
 		selectedRules = PREDEFINED_RULE_SETS[selectedRules];
 	}
@@ -58,7 +59,7 @@ export function generateRules(selectedRules = [], customRules = []) {
 				ip_rules: rule.ip_rules,
 				domain_suffix: rule?.domain_suffix,
 				ip_cidr: rule?.ip_cidr,
-				outbound: rule.name
+				outbound: compact ? 'DIRECT' : rule.name
 			});
 		}
 	});
@@ -130,6 +131,7 @@ export function generateRuleSets(selectedRules = [], customRules = []) {
 
 // Generate rule sets for Clash using .mrs format
 export function generateClashRuleSets(selectedRules = [], customRules = [], useMrs = true) {
+	const compact = selectedRules === 'compact';
 	if (typeof selectedRules === 'string' && PREDEFINED_RULE_SETS[selectedRules]) {
 		selectedRules = PREDEFINED_RULE_SETS[selectedRules];
 	}
@@ -180,7 +182,7 @@ export function generateClashRuleSets(selectedRules = [], customRules = [], useM
 	});
 
 	// Add Non-China rule set if not included
-	if (!selectedRules.includes('Non-China')) {
+	if (!compact && !selectedRules.includes('Non-China')) {
 		site_rule_providers['geolocation-!cn'] = {
 			type: 'http',
 			format: format,

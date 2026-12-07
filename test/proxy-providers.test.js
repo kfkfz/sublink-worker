@@ -80,6 +80,21 @@ describe('Auto Proxy Providers Detection', () => {
             expect(nodeSelect.use).toContain(providerName);
         });
 
+        it('keeps provider-only compact subscriptions selectable without background speed tests', async () => {
+            fetchSubscriptionWithFormat.mockResolvedValue({
+                content: mockClashYaml,
+                format: 'clash',
+                url: 'https://example.com/clash-sub'
+            });
+            const builder = new ClashConfigBuilder('https://example.com/clash-sub', 'compact', [], null, 'zh-CN', 'test-agent');
+            const config = yaml.load(await builder.build());
+            const providerName = Object.keys(config['proxy-providers'])[0];
+            expect(config['proxy-providers'][providerName]['health-check']).toEqual({ enable: false });
+            expect(config['proxy-groups']).toHaveLength(1);
+            expect(config['proxy-groups'][0].use).toEqual([providerName]);
+            expect(config['proxy-groups'][0].proxies).toEqual([]);
+        });
+
         it('should parse and convert Sing-Box URL (incompatible format)', async () => {
             // Mock fetchSubscriptionWithFormat to return Sing-Box format
             fetchSubscriptionWithFormat.mockResolvedValue({

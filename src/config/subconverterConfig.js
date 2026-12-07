@@ -37,7 +37,7 @@ function buildCountryGroupRefs(countryGroupNames) {
  * @param {boolean} options.groupByCountry - Whether to group proxies by country
  * @returns {string} INI format config string
  */
-export function generateSubconverterConfig({ selectedRules = [], customRules = [], lang = 'zh-CN', includeAutoSelect = true, groupByCountry = false } = {}) {
+export function generateSubconverterConfig({ selectedRules = [], customRules = [], lang = 'zh-CN', includeAutoSelect = selectedRules !== 'compact', groupByCountry = false } = {}) {
 	const t = createTranslator(lang);
 	const rules = generateRules(selectedRules, customRules);
 
@@ -95,7 +95,7 @@ export function generateSubconverterConfig({ selectedRules = [], customRules = [
 	});
 
 	// FINAL rule
-	const fallBackName = t('outboundNames.Fall Back');
+	const fallBackName = t(selectedRules === 'compact' ? 'outboundNames.Node Select' : 'outboundNames.Fall Back');
 	lines.push(`ruleset=${fallBackName},[]FINAL`);
 
 	// --- Proxy group lines ---
@@ -134,7 +134,9 @@ export function generateSubconverterConfig({ selectedRules = [], customRules = [
 		if (includeAutoSelect) {
 			lines.push(`custom_proxy_group=${nodeSelectName}\`select\`[]${autoSelectName}\`[]DIRECT\`.*`);
 		} else {
-			lines.push(`custom_proxy_group=${nodeSelectName}\`select\`[]DIRECT\`.*`);
+			lines.push(selectedRules === 'compact'
+				? `custom_proxy_group=${nodeSelectName}\`select\`.*\`[]DIRECT`
+				: `custom_proxy_group=${nodeSelectName}\`select\`[]DIRECT\`.*`);
 		}
 	}
 
@@ -161,7 +163,7 @@ export function generateSubconverterConfig({ selectedRules = [], customRules = [
 
 	rules.forEach(rule => {
 		const groupName = t(`outboundNames.${rule.outbound}`);
-		if (processedGroups.has(groupName)) return;
+		if ((selectedRules === 'compact' && groupName === 'DIRECT') || processedGroups.has(groupName)) return;
 		processedGroups.add(groupName);
 
 		if (REJECT_RULES.has(rule.outbound)) {

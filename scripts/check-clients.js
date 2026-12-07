@@ -14,8 +14,9 @@ import { MemoryKVAdapter } from '../src/adapters/kv/memoryKv.js';
 
 const FIXTURE_DIR = fileURLToPath(new URL('../test/fixtures/client-compat/', import.meta.url));
 
-// Default UI output, plus every rule and country groups to cover the most config surface.
+// Cover the compact UI default, legacy API defaults, and all advanced groups.
 const VARIANTS = {
+    compact: { selectedRules: 'compact' },
     default: {},
     comprehensive: { selectedRules: 'comprehensive', group_by_country: 'true' }
 };

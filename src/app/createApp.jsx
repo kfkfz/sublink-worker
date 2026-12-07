@@ -79,7 +79,7 @@ export function createApp(bindings = {}) {
             const customRules = parseJsonArray(c.req.query('customRules'));
             const ua = c.req.query('ua') || getRequestHeader(c.req, 'User-Agent') || DEFAULT_USER_AGENT;
             const groupByCountry = parseBooleanFlag(c.req.query('group_by_country'));
-            const includeAutoSelect = c.req.query('include_auto_select') !== 'false';
+            const includeAutoSelect = (c.req.query('include_auto_select') ?? (selectedRules === 'compact' ? 'false' : 'true')) !== 'false';
             const enableClashUI = parseBooleanFlag(c.req.query('enable_clash_ui'));
             const externalController = c.req.query('external_controller');
             const externalUiDownloadUrl = c.req.query('external_ui_download_url');
@@ -135,7 +135,7 @@ export function createApp(bindings = {}) {
             const customRules = parseJsonArray(c.req.query('customRules'));
             const ua = c.req.query('ua') || getRequestHeader(c.req, 'User-Agent') || DEFAULT_USER_AGENT;
             const groupByCountry = parseBooleanFlag(c.req.query('group_by_country'));
-            const includeAutoSelect = c.req.query('include_auto_select') !== 'false';
+            const includeAutoSelect = (c.req.query('include_auto_select') ?? (selectedRules === 'compact' ? 'false' : 'true')) !== 'false';
             const enableClashUI = parseBooleanFlag(c.req.query('enable_clash_ui'));
             const externalController = c.req.query('external_controller');
             const externalUiDownloadUrl = c.req.query('external_ui_download_url');
@@ -184,7 +184,7 @@ export function createApp(bindings = {}) {
             const customRules = parseJsonArray(c.req.query('customRules'));
             const ua = c.req.query('ua') || getRequestHeader(c.req, 'User-Agent') || DEFAULT_USER_AGENT;
             const groupByCountry = parseBooleanFlag(c.req.query('group_by_country'));
-            const includeAutoSelect = c.req.query('include_auto_select') !== 'false';
+            const includeAutoSelect = (c.req.query('include_auto_select') ?? (selectedRules === 'compact' ? 'false' : 'true')) !== 'false';
             const configId = c.req.query('configId');
             const lang = c.get('lang');
 
@@ -224,6 +224,8 @@ export function createApp(bindings = {}) {
 
             if (!rawSelectedRules) {
                 selectedRules = PREDEFINED_RULE_SETS.balanced;
+            } else if (rawSelectedRules === 'compact') {
+                selectedRules = 'compact';
             } else if (PREDEFINED_RULE_SETS[rawSelectedRules]) {
                 selectedRules = PREDEFINED_RULE_SETS[rawSelectedRules];
             } else {
@@ -232,14 +234,14 @@ export function createApp(bindings = {}) {
                     if (Array.isArray(parsed)) {
                         selectedRules = parsed;
                     } else {
-                        return c.text('Invalid selectedRules: must be a preset name (minimal, balanced, comprehensive) or a JSON array', 400);
+                        return c.text('Invalid selectedRules: must be a preset name (compact, minimal, balanced, comprehensive) or a JSON array', 400);
                     }
                 } catch {
-                    return c.text(`Invalid selectedRules: "${rawSelectedRules}" is not a valid preset name or JSON array. Valid presets: minimal, balanced, comprehensive`, 400);
+                    return c.text(`Invalid selectedRules: "${rawSelectedRules}" is not a valid preset name or JSON array. Valid presets: compact, minimal, balanced, comprehensive`, 400);
                 }
             }
 
-            const includeAutoSelect = c.req.query('include_auto_select') !== 'false';
+            const includeAutoSelect = (c.req.query('include_auto_select') ?? (selectedRules === 'compact' ? 'false' : 'true')) !== 'false';
             const groupByCountry = parseBooleanFlag(c.req.query('group_by_country'));
             const customRules = parseJsonArray(c.req.query('customRules'));
             const lang = c.get('lang');
@@ -418,8 +420,9 @@ export function createApp(bindings = {}) {
 
 export function parseSelectedRules(raw) {
     if (!raw) return [];
+    if (raw === 'compact') return raw;
 
-    // 首先检查是否是预设名称 (minimal, balanced, comprehensive)
+    // 首先检查是否是预设名称 (compact, minimal, balanced, comprehensive)
     // 这确保向后兼容主分支的 API 行为
     if (typeof raw === 'string' && PREDEFINED_RULE_SETS[raw]) {
         return PREDEFINED_RULE_SETS[raw];
