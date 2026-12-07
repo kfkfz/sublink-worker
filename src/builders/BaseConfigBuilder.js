@@ -394,6 +394,10 @@ export class BaseConfigBuilder {
 
     addSelectors() {
         const compact = this.selectedRules === 'compact';
+        if (compact) {
+            this.groupByCountry = false;
+            this.includeAutoSelect = false;
+        }
         const outbounds = this.getOutboundsList();
         const proxyList = this.getProxyList();
 

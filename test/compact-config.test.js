@@ -30,6 +30,9 @@ describe('compact configuration preset', () => {
         expect(data.includeAutoSelect).toBe(false);
         expect(data.groupByCountry).toBe(false);
         data.input = input;
+        // Simulate stale frontend preferences from an earlier advanced subscription.
+        data.groupByCountry = true;
+        data.includeAutoSelect = true;
         await data.submitForm();
         expect(fetch).toHaveBeenCalledTimes(1);
         expect(Object.keys(data.shortenedLinks)).toEqual(['xray', 'singbox', 'clash', 'surge']);
@@ -41,6 +44,7 @@ describe('compact configuration preset', () => {
         const link = new URL(data.generatedLinks.clash);
         expect(link.searchParams.get('selectedRules')).toBe('compact');
         expect(link.searchParams.get('include_auto_select')).toBe('false');
+        expect(link.searchParams.has('group_by_country')).toBe(false);
         data.selectedPredefinedRule = 'balanced';
         data.populateFormFromUrl(link);
         expect(data.selectedPredefinedRule).toBe('compact');
@@ -95,15 +99,32 @@ describe('compact configuration preset', () => {
         expect(text).not.toContain('[Replica]');
     });
 
-    it('allows explicitly requested automatic testing and custom rule groups', async () => {
+    it('ignores old automatic testing and country flags while preserving explicit custom rule groups', async () => {
         const response = await app.request(url('clash', {
             include_auto_select: 'true',
+            group_by_country: 'true',
             customRules: JSON.stringify([{ name: 'Custom', domain_suffix: ['example.org'] }])
         }));
         expect(response.status).toBe(200);
         const config = yaml.load(await response.text());
-        expect(config['proxy-groups'].map(group => group.name)).toEqual([nodeSelect, autoSelect, 'Custom']);
+        expect(config['proxy-groups'].map(group => group.name)).toEqual([nodeSelect, 'Custom']);
         expect(config.rules).toContain('DOMAIN-SUFFIX,example.org,Custom');
+    });
+
+    it.each(['clash', 'singbox', 'surge', 'subconverter'])('keeps %s compact with historical grouping flags', async client => {
+        const response = await app.request(url(client, {
+            config: input.replace('#Example', '#Korea-Hy2'),
+            include_auto_select: 'true',
+            group_by_country: 'true'
+        }));
+        expect(response.status).toBe(200);
+        const text = await response.text();
+        let groups;
+        if (client === 'clash') groups = yaml.load(text)['proxy-groups'].map(group => group.name);
+        else if (client === 'singbox') groups = JSON.parse(text).outbounds.filter(group => ['selector', 'urltest'].includes(group.type)).map(group => group.tag);
+        else if (client === 'surge') groups = text.split('[Proxy Group]')[1].split('[Rule]')[0].trim().split('\n').map(group => group.split(' = ')[0]);
+        else groups = text.split('\n').filter(line => line.startsWith('custom_proxy_group=')).map(line => line.split('=')[1].split('`')[0]);
+        expect(groups).toEqual([nodeSelect]);
     });
 
     it('retains legacy preset behavior', async () => {
@@ -118,7 +139,9 @@ describe('compact configuration preset', () => {
         const response = await app.request('http://localhost/shorten-v2', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url: url('clash'), shortCode: 'compact-test' })
+            body: JSON.stringify({ url: url('clash', {
+                include_auto_select: 'true', group_by_country: 'true'
+            }), shortCode: 'compact-test' })
         });
         expect(response.status).toBe(200);
         const redirect = await app.request('http://localhost/c/compact-test');

@@ -199,6 +199,10 @@ export const formLogicFn = (t) => {
 
             applyPredefinedRule() {
                 if (this.selectedPredefinedRule === 'custom') return;
+                if (this.selectedPredefinedRule === 'compact') {
+                    this.groupByCountry = false;
+                    this.includeAutoSelect = false;
+                }
 
                 // PREDEFINED_RULE_SETS will be injected globally
                 const rules = window.PREDEFINED_RULE_SETS;
@@ -227,11 +231,12 @@ export const formLogicFn = (t) => {
                     }
                 } catch { }
 
-                if (!this.includeAutoSelect || this.selectedPredefinedRule === 'compact') {
-                    params.append('include_auto_select', String(this.includeAutoSelect));
+                const compact = this.selectedPredefinedRule === 'compact';
+                if (compact || !this.includeAutoSelect) {
+                    params.append('include_auto_select', 'false');
                 }
 
-                if (this.groupByCountry) {
+                if (!compact && this.groupByCountry) {
                     params.append('group_by_country', 'true');
                 }
 
@@ -403,8 +408,9 @@ export const formLogicFn = (t) => {
                     // Preserve non-UI parameters from a restored link without retaining stale UI options.
                     ['group_by_country', 'include_auto_select', 'enable_clash_ui', 'external_controller',
                         'external_ui_download_url', 'configId'].forEach(key => params.delete(key));
-                    if (this.groupByCountry) params.append('group_by_country', 'true');
-                    if (!this.includeAutoSelect || this.selectedPredefinedRule === 'compact') params.append('include_auto_select', String(this.includeAutoSelect));
+                    const compact = this.selectedPredefinedRule === 'compact';
+                    if (!compact && this.groupByCountry) params.append('group_by_country', 'true');
+                    if (compact || !this.includeAutoSelect) params.append('include_auto_select', 'false');
                     if (this.enableClashUI) params.append('enable_clash_ui', 'true');
                     if (this.externalController) params.append('external_controller', this.externalController);
                     if (this.externalUiDownloadUrl) params.append('external_ui_download_url', this.externalUiDownloadUrl);
@@ -629,8 +635,8 @@ export const formLogicFn = (t) => {
                     detail: { rules: customRules }
                 }));
 
-                this.groupByCountry = params.get('group_by_country') === 'true';
-                this.includeAutoSelect = (params.get('include_auto_select') ?? (selectedRules === 'compact' ? 'false' : 'true')) !== 'false';
+                this.groupByCountry = selectedRules !== 'compact' && params.get('group_by_country') === 'true';
+                this.includeAutoSelect = selectedRules !== 'compact' && params.get('include_auto_select') !== 'false';
                 this.enableClashUI = params.get('enable_clash_ui') === 'true';
                 this.externalController = params.get('external_controller') || '';
                 this.externalUiDownloadUrl = params.get('external_ui_download_url') || '';

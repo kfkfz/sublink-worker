@@ -44,7 +44,7 @@ Sing-Box • Clash • Xray/V2Ray • Surge
 
 ### Compact configuration
 
-The web form defaults to the Compact preset: one node selector, direct domestic/private routing, and no automatic speed-test or country groups unless enabled. Existing presets and custom base configurations remain available. For API requests, use `selectedRules=compact`; older links keep their existing preset behavior.
+The web form defaults to the Compact preset: one node selector, direct domestic/private routing, and no automatic speed-test or country groups, even when restoring an old link with these options enabled. Choose another preset to enable those groups. Existing presets and custom base configurations remain available. For API requests, use `selectedRules=compact`; older links keep their existing preset behavior.
 
 ### Restore a previous short link
 

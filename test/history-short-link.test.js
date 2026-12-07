@@ -154,7 +154,7 @@ describe('restore and update historical short links', () => {
             group_by_country: 'true', include_auto_select: 'true', enable_clash_ui: 'true',
             ua: 'old-agent', external_controller: '127.0.0.1:9090'
         });
-        const second = await createShortLink(app, 'second');
+        const second = await createShortLink(app, 'second', { group_by_country: 'true', include_auto_select: 'true' });
         const { data, customRules, fakeWindow } = createTestForm(app);
         data.historyShortLink = first;
         await data.restoreHistoricalShortLink();

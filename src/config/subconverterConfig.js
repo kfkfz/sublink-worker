@@ -38,6 +38,10 @@ function buildCountryGroupRefs(countryGroupNames) {
  * @returns {string} INI format config string
  */
 export function generateSubconverterConfig({ selectedRules = [], customRules = [], lang = 'zh-CN', includeAutoSelect = selectedRules !== 'compact', groupByCountry = false } = {}) {
+	if (selectedRules === 'compact') {
+		includeAutoSelect = false;
+		groupByCountry = false;
+	}
 	const t = createTranslator(lang);
 	const rules = generateRules(selectedRules, customRules);
 
