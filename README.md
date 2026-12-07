@@ -48,7 +48,7 @@ The web form defaults to the Compact preset: one node selector, direct domestic/
 
 ### Node names
 
-Long or opaque node labels are shortened automatically to readable protocol names such as `Hy2-01`. Existing short labels are preserved. Only display names and node references are changed; server and authentication settings are unchanged.
+Long or opaque node labels are shortened automatically to readable regional names such as `香港-VLESS-01`. Existing short labels are preserved. Country hints in the original name take precedence; otherwise the server address is resolved using a public country database downloaded for local lookup. Unresolved nodes use `未知地区`. IP geolocation describes the server address, not necessarily the exit location. Only display names and node references are changed; server and authentication settings are unchanged.
 
 ### Restore a previous short link
 

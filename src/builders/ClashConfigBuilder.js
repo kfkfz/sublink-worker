@@ -700,20 +700,20 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
         return generateRules(this.selectedRules, this.customRules);
     }
 
-    simplifyNodeNames() {
+    async simplifyNodeNames() {
         const proxies = this.getProxies();
         const reservedNames = [
             ...(this.config['proxy-groups'] || []).map(group => group.name),
             ...this.providerNodeNames
         ];
-        const aliases = createNodeNameAliases(proxies.map(proxy => ({ name: proxy.name, type: proxy.type })), reservedNames);
+        const aliases = await createNodeNameAliases(proxies.map(proxy => ({ name: proxy.name, type: proxy.type, server: proxy.server })), reservedNames);
         for (const proxy of proxies) proxy.name = aliases.get(proxy.name) ?? proxy.name;
 
         // Provider aliases are applied by Mihomo without losing background subscription updates.
         reservedNames.push(...proxies.map(proxy => proxy.name));
         this.providerNameAliases = new Map();
         for (const [url, nodes] of this.providerNodes) {
-            const providerAliases = createNodeNameAliases(nodes, reservedNames);
+            const providerAliases = await createNodeNameAliases(nodes, reservedNames);
             if (!providerAliases.size) continue;
             this.providerNameAliases.set(url, providerAliases);
             reservedNames.push(...providerAliases.values());

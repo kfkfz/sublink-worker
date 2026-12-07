@@ -299,7 +299,9 @@ export function createTlsConfig(params) {
 			// },
 		};
 		if (params.security === 'reality') {
-			const supportX25519Mlkem768 = parseBool(params['support-x25519mlkem768']);
+			// Newer REALITY links advertising a PQ verification key commonly require
+			// hybrid key exchange; an explicit flag still takes precedence.
+			const supportX25519Mlkem768 = parseBool(params['support-x25519mlkem768']) ?? (params.pqv ? true : undefined);
 			tls.reality = {
 				enabled: true,
 				public_key: params.pbk,

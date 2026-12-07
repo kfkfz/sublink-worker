@@ -89,6 +89,19 @@ describe('VLESS Reality ML-KEM option', () => {
         expect(outbound.tls.reality).not.toHaveProperty(OPTION);
     });
 
+    it.each([[undefined, true], ['true', true], ['false', false]])(
+        'infers hybrid key exchange for PQ-enabled Reality links while honoring explicit %s', async (value, expected) => {
+            const uri = realityUri(value).replace('#Reality', '&pqv=SYNTHETIC_PQ_VERIFY_KEY#Reality');
+            const parsed = await ProxyParser.parse(uri);
+            expect(parsed.tls.reality.support_x25519mlkem768).toBe(expected);
+            const builder = new ClashConfigBuilder(uri, 'compact', [], null, 'en-US', 'mihomo/1.19.33');
+            const config = yaml.load(await builder.build());
+            expect(config.proxies[0]['reality-opts'][OPTION]).toBe(expected);
+            expect(config.proxies[0]['reality-opts']['public-key']).toBe('TEST_PUBLIC_KEY');
+            expect(config.proxies[0]['reality-opts']['short-id']).toBe('c94');
+        }
+    );
+
     it('does not mutate the parsed Reality options when building sing-box output', async () => {
         const parsed = await ProxyParser.parse(realityUri('true'));
         const builder = new SingboxConfigBuilder('', 'minimal', [], null, 'en-US');

@@ -11,11 +11,11 @@ const countryLongName = 'Korea-hysteria2-a9f93c8627b13fc9c504e';
 const links = [
     `hysteria2://test-password@one.example.com:443?security=tls#${longName}`,
     `hysteria2://test-password@two.example.com:443?security=tls#${secondLongName}`,
-    'hysteria2://test-password@three.example.com:443?security=tls#Hy2-01',
+    'hysteria2://test-password@three.example.com:443?security=tls#' + encodeURIComponent('未知地区-Hy2-01'),
     'hysteria2://test-password@four.example.com:443?security=tls#Korea-Hy2',
     `hysteria2://test-password@five.example.com:443?security=tls#${countryLongName}`
 ];
-const expectedNames = ['Hy2-02', 'Hy2-03', 'Hy2-01', 'Korea-Hy2', '🇰🇷 Hy2-01'];
+const expectedNames = ['未知地区-Hy2-02', '未知地区-Hy2-03', '未知地区-Hy2-01', 'Korea-Hy2', '韩国-Hy2-01'];
 const nodeSelect = createTranslator('en-US')('outboundNames.Node Select');
 const request = (client, input = links.join('\n')) => app.request('http://localhost/' + client + '?' + new URLSearchParams({
     config: input, selectedRules: 'compact', lang: 'en-US'
@@ -45,7 +45,7 @@ describe('automatic node name simplification', () => {
         const response = await request('surge');
         expect(response.status).toBe(200);
         const text = await response.text();
-        expect(text).toContain('Hy2-02 = hysteria2, one.example.com');
+        expect(text).toContain('未知地区-Hy2-02 = hysteria2, one.example.com');
         expect(text).toContain(`${nodeSelect} = select, ${expectedNames.join(', ')}`);
         const displayedConfig = text.split('[Proxy]')[1];
         expect(displayedConfig).not.toContain(longName);
@@ -58,12 +58,12 @@ describe('automatic node name simplification', () => {
         expect(response.status).toBe(200);
         if (client === 'clash') {
             const config = yaml.load(await response.text());
-            expect(config.proxies[0].name).toBe('Hy2-01');
-            expect(config['proxy-groups'][0].proxies).toContain('Hy2-01');
+            expect(config.proxies[0].name).toBe('未知地区-Hy2-01');
+            expect(config['proxy-groups'][0].proxies).toContain('未知地区-Hy2-01');
         } else {
             const config = await response.json();
-            expect(config.outbounds.find(outbound => outbound.server).tag).toBe('Hy2-01');
-            expect(config.outbounds.find(outbound => outbound.tag === nodeSelect).outbounds).toContain('Hy2-01');
+            expect(config.outbounds.find(outbound => outbound.server).tag).toBe('未知地区-Hy2-01');
+            expect(config.outbounds.find(outbound => outbound.tag === nodeSelect).outbounds).toContain('未知地区-Hy2-01');
         }
     });
 
@@ -72,8 +72,8 @@ describe('automatic node name simplification', () => {
         const response = await request('surge', 'hysteria2://test-password@one.example.com:443?security=tls#' + encodeURIComponent(name));
         expect(response.status).toBe(200);
         const text = (await response.text()).split('[Proxy]')[1];
-        expect(text).toContain('Hy2-01 = hysteria2');
-        expect(text).toContain(`${nodeSelect} = select, Hy2-01, DIRECT, REJECT`);
+        expect(text).toContain('未知地区-Hy2-01 = hysteria2');
+        expect(text).toContain(`${nodeSelect} = select, 未知地区-Hy2-01, DIRECT, REJECT`);
     });
 
     it('handles padded random names in Surge without corrupting assignment syntax', async () => {
@@ -81,8 +81,8 @@ describe('automatic node name simplification', () => {
         const response = await request('surge', 'hysteria2://test-password@one.example.com:443?security=tls#' + encodeURIComponent(padded));
         expect(response.status).toBe(200);
         const text = (await response.text()).split('[Proxy]')[1];
-        expect(text).toContain('Hy2-01 = hysteria2, one.example.com');
-        expect(text).toContain(`${nodeSelect} = select, Hy2-01`);
+        expect(text).toContain('未知地区-Hy2-01 = hysteria2, one.example.com');
+        expect(text).toContain(`${nodeSelect} = select, 未知地区-Hy2-01`);
         expect(text).not.toContain(padded);
     });
 
@@ -96,7 +96,7 @@ describe('automatic node name simplification', () => {
             expect(decodeURIComponent(result[index].split('#')[1])).toBe(expectedNames[index]);
         }
         const restoredVmess = JSON.parse(decodeBase64(result[5].slice('vmess://'.length)));
-        expect(restoredVmess).toEqual({ ...vmess, ps: 'VMess-01' });
+        expect(restoredVmess).toEqual({ ...vmess, ps: '未知地区-VMess-01' });
     });
 
     it('rewrites explicit upstream proxy group references after renaming', async () => {
@@ -107,8 +107,8 @@ describe('automatic node name simplification', () => {
         const response = await request('clash', input);
         expect(response.status).toBe(200);
         const config = yaml.load(await response.text());
-        expect(config.proxies[0].name).toBe('SS-01');
-        expect(config['proxy-groups'].find(group => group.name === 'Imported').proxies).toContain('SS-01');
+        expect(config.proxies[0].name).toBe('未知地区-SS-01');
+        expect(config['proxy-groups'].find(group => group.name === 'Imported').proxies).toContain('未知地区-SS-01');
     });
 
     it('rewrites Sing-box imported group and direct route references', async () => {
@@ -122,7 +122,7 @@ describe('automatic node name simplification', () => {
         const response = await request('singbox', input);
         expect(response.status).toBe(200);
         const config = await response.json();
-        expect(config.outbounds.find(outbound => outbound.tag === 'Imported').outbounds).toContain('SS-01');
-        expect(config.route.rules).toContainEqual({ domain_suffix: ['example.org'], outbound: 'SS-01' });
+        expect(config.outbounds.find(outbound => outbound.tag === 'Imported').outbounds).toContain('未知地区-SS-01');
+        expect(config.route.rules).toContainEqual({ domain_suffix: ['example.org'], outbound: '未知地区-SS-01' });
     });
 });

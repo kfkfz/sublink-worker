@@ -577,9 +577,9 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
         }
     }
 
-    simplifyNodeNames() {
+    async simplifyNodeNames() {
         const proxies = this.getProxies();
-        const aliases = createNodeNameAliases(proxies.map(proxy => ({ name: proxy.tag, type: proxy.type })),
+        const aliases = await createNodeNameAliases(proxies.map(proxy => ({ name: proxy.tag, type: proxy.type, server: proxy.server })),
             (this.config.outbounds || []).map(outbound => outbound.tag));
         if (!aliases.size) return;
         for (const proxy of proxies) proxy.tag = aliases.get(proxy.tag) ?? proxy.tag;

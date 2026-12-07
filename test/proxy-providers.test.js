@@ -93,7 +93,7 @@ describe('Auto Proxy Providers Detection', () => {
             expect(provider.url).toBe('https://example.com/clash-sub');
             expect(config.proxies).toEqual([]);
             const [alias] = provider.override['proxy-name'];
-            expect(alias.target).toBe('🇰🇷 SS-01');
+            expect(alias.target).toBe('韩国-SS-01');
             expect(new RegExp(alias.pattern).test(longName)).toBe(true);
             expect(new RegExp(alias.pattern).test(longName + 'x')).toBe(false);
             const korea = config['proxy-groups'].find(group => group.name === '🇰🇷 Korea');

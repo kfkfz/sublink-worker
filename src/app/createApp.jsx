@@ -300,7 +300,7 @@ export function createApp(bindings = {}) {
             }
         }
 
-        const finalString = simplifyShareLinkNames(finalProxyList).join('\n');
+        const finalString = (await simplifyShareLinkNames(finalProxyList)).join('\n');
         if (!finalString) {
             return c.text('Missing config parameter', 400);
         }

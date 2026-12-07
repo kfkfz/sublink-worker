@@ -25,7 +25,7 @@ export class BaseConfigBuilder {
         const customItems = await this.parseCustomItems();
         this.addCustomItems(customItems);
         this.addSelectors();
-        this.simplifyNodeNames();
+        await this.simplifyNodeNames();
         return this.formatConfig();
     }
 
@@ -201,7 +201,7 @@ export class BaseConfigBuilder {
             const name = proxy?.tag ?? proxy?.name;
             if (typeof name === 'string' && name.trim()) {
                 this.providerNodeNames.push(name.trim());
-                nodes.push({ name, type: proxy.type });
+                nodes.push({ name, type: proxy.type, server: proxy.server });
             }
         });
         this.providerNodes.set(url.trim(), nodes);

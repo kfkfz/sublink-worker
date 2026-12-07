@@ -390,11 +390,12 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
         this.manualGroupName = manualGroupName;
     }
 
-    simplifyNodeNames() {
+    async simplifyNodeNames() {
         const proxies = this.getValidProxies();
-        const aliases = createNodeNameAliases(proxies.map(proxy => ({
+        const aliases = await createNodeNameAliases(proxies.map(proxy => ({
             name: this.getProxyName(proxy),
-            type: proxy.slice(this.getProxySeparatorIndex(proxy) + 1).split(',')[0].trim()
+            type: proxy.slice(this.getProxySeparatorIndex(proxy) + 1).split(',')[0].trim(),
+            server: proxy.slice(this.getProxySeparatorIndex(proxy) + 1).split(',')[1]?.trim()
         })), (this.config['proxy-groups'] || []).map(group => this.getGroupName(group)));
         if (!aliases.size) return;
         const validProxies = new Set(proxies);
