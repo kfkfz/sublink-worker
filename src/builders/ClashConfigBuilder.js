@@ -1,4 +1,4 @@
-import { createNodeNameAliases, rewriteNodeReferences } from '../utils/nodeNames.js';
+import { createNodeNameAliases, rewriteNodeReferences, escapeNodeNamePattern } from '../utils/nodeNames.js';
 import yaml from 'js-yaml';
 import { CLASH_CONFIG, generateRules, generateClashRuleSets, getOutbounds, PREDEFINED_RULE_SETS, DIRECT_DEFAULT_RULES } from '../config/index.js';
 import { BaseConfigBuilder } from './BaseConfigBuilder.js';
@@ -110,7 +110,7 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
             if (aliases?.size) {
                 providers[name].override = {
                     'proxy-name': [...aliases].map(([original, target]) => ({
-                        pattern: '^' + original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$',
+                        pattern: '^' + escapeNodeNamePattern(original) + '$',
                         target
                     }))
                 };

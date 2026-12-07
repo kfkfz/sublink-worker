@@ -13,7 +13,8 @@ export function needsShortNodeName(name) {
 }
 
 function allocateNodeNames(nodes, reservedNames = []) {
-    const used = new Set([...reservedNames, ...nodes.map(node => node.name)]);
+    const used = new Set([...reservedNames, ...nodes.map(node => node.name)]
+        .flatMap(name => typeof name === 'string' ? [name, name.trim()] : [name]));
     const counters = new Map();
     return nodes.map(({ name, type }) => {
         if (!needsShortNodeName(name)) return name;
@@ -37,20 +38,30 @@ export function createNodeNameAliases(nodes, reservedNames) {
     return new Map(nodes.flatMap(({ name }, index) => name === names[index] ? [] : [[name, names[index]]]));
 }
 
+export function escapeNodeNamePattern(name) {
+    return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 // Rewrite only fields that reference node names, never addresses or credentials.
 export function rewriteNodeReferences(config, aliases, fields) {
-    if (!config || typeof config !== 'object') return;
-    if (Array.isArray(config)) {
-        config.forEach(item => rewriteNodeReferences(item, aliases, fields));
-        return;
-    }
-    for (const [key, value] of Object.entries(config)) {
-        if (fields.includes(key)) {
-            if (typeof value === 'string') config[key] = aliases.get(value) ?? value;
-            else if (Array.isArray(value)) config[key] = value.map(item => aliases.get(item) ?? item);
+    const normalized = new Map([...aliases].map(([name, alias]) => [name.trim(), alias]));
+    const replace = value => typeof value === 'string'
+        ? aliases.get(value) ?? normalized.get(value.trim()) ?? value
+        : value;
+    const visit = value => {
+        if (!value || typeof value !== 'object') return;
+        if (Array.isArray(value)) {
+            value.forEach(visit);
+            return;
         }
-        rewriteNodeReferences(config[key], aliases, fields);
-    }
+        for (const [key, entry] of Object.entries(value)) {
+            if (fields.includes(key)) {
+                value[key] = Array.isArray(entry) ? entry.map(replace) : replace(entry);
+            }
+            visit(value[key]);
+        }
+    };
+    visit(config);
 }
 
 function readShareLink(link) {

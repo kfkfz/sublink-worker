@@ -1,4 +1,4 @@
-import { createNodeNameAliases, rewriteNodeReferences } from '../utils/nodeNames.js';
+import { createNodeNameAliases, rewriteNodeReferences, escapeNodeNamePattern } from '../utils/nodeNames.js';
 import { BaseConfigBuilder } from './BaseConfigBuilder.js';
 import { groupProxiesByCountry } from '../utils.js';
 import { SURGE_CONFIG, SURGE_SITE_RULE_SET_BASEURL, SURGE_IP_RULE_SET_BASEURL, generateRules, getOutbounds, PREDEFINED_RULE_SETS, DIRECT_DEFAULT_RULES } from '../config/index.js';
@@ -403,6 +403,7 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
             const name = this.getProxyName(proxy);
             return aliases.has(name) ? `${aliases.get(name)} ${proxy.slice(this.getProxySeparatorIndex(proxy))}` : proxy;
         });
+        const memberAliases = [...aliases].sort(([a], [b]) => b.length - a.length);
         this.config['proxy-groups'] = (this.config['proxy-groups'] || []).map(group => {
             if (typeof group !== 'string') {
                 rewriteNodeReferences(group, aliases, ['proxies']);
@@ -410,11 +411,12 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
             }
             const equals = this.getProxySeparatorIndex(group);
             if (equals < 0) return group;
-            const members = group.slice(equals + 1).split(',').map(part => {
-                const name = part.trim();
-                return aliases.has(name) ? part.replace(name, aliases.get(name)) : part;
-            });
-            return group.slice(0, equals + 1) + members.join(',');
+            let members = group.slice(equals + 1);
+            for (const [name, alias] of memberAliases) {
+                const pattern = new RegExp(`(^|,\\s*)${escapeNodeNamePattern(name)}(?=\\s*(?:,|$))`, 'g');
+                members = members.replace(pattern, (_, prefix) => prefix + alias);
+            }
+            return group.slice(0, equals + 1) + members;
         });
     }
 

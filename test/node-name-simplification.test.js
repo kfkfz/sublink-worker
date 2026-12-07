@@ -52,6 +52,30 @@ describe('automatic node name simplification', () => {
         expect(displayedConfig).not.toContain(secondLongName);
     });
 
+    it.each(['clash', 'singbox'])('keeps %s selectors valid when long names have surrounding whitespace', async client => {
+        const paddedName = '  ' + longName + '  ';
+        const response = await request(client, 'hysteria2://test-password@one.example.com:443?security=tls#' + encodeURIComponent(paddedName));
+        expect(response.status).toBe(200);
+        if (client === 'clash') {
+            const config = yaml.load(await response.text());
+            expect(config.proxies[0].name).toBe('Hy2-01');
+            expect(config['proxy-groups'][0].proxies).toContain('Hy2-01');
+        } else {
+            const config = await response.json();
+            expect(config.outbounds.find(outbound => outbound.server).tag).toBe('Hy2-01');
+            expect(config.outbounds.find(outbound => outbound.tag === nodeSelect).outbounds).toContain('Hy2-01');
+        }
+    });
+
+    it('keeps the Surge selector valid when a long node name contains commas', async () => {
+        const name = 'random,token,' + longName;
+        const response = await request('surge', 'hysteria2://test-password@one.example.com:443?security=tls#' + encodeURIComponent(name));
+        expect(response.status).toBe(200);
+        const text = (await response.text()).split('[Proxy]')[1];
+        expect(text).toContain('Hy2-01 = hysteria2');
+        expect(text).toContain(`${nodeSelect} = select, Hy2-01, DIRECT, REJECT`);
+    });
+
     it('handles padded random names in Surge without corrupting assignment syntax', async () => {
         const padded = 'a9f93c8627b13fc9c504e95f627c3fdb==';
         const response = await request('surge', 'hysteria2://test-password@one.example.com:443?security=tls#' + encodeURIComponent(padded));
